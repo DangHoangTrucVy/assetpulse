@@ -1,0 +1,476 @@
+// =========================================================
+// ASSETPULSE — DATABASE SCHEMA (DBML v1.1 for dbdiagram.io)
+// Project: Fixed Asset, Depreciation & Internal Transfer System
+// Aligned with SRS v1.1 (Tightened & Complete Specification)
+// =========================================================
+
+// 1. ENUMS (Trạng thái & Phân loại)
+Enum user_role {
+  EMPLOYEE
+  DEPT_MANAGER
+  ASSET_MANAGER
+  SYSTEM_ADMIN
+}
+
+Enum operational_status {
+  AVAILABLE
+  IN_USE
+  UNDER_MAINTENANCE
+  DISPOSED
+}
+
+Enum lock_state {
+  UNLOCKED
+  LOCKED_ALLOCATION
+  LOCKED_TRANSFER
+  LOCKED_ADJUSTMENT
+  LOCKED_DISPOSAL
+  LOCKED_STOCKTAKE
+}
+
+Enum lock_reference_type {
+  ALLOCATION
+  TRANSFER
+  RETURN
+  MAINTENANCE
+  ADJUSTMENT
+  DISPOSAL
+  LOST_REPORT
+  STOCKTAKE
+}
+
+Enum ticket_status {
+  REPORTED
+  PENDING_APPROVAL
+  WAITING_HANDOVER
+  PENDING_RECEIPT
+  IN_TRANSIT
+  IN_PROGRESS
+  DISPUTED
+  INVESTIGATING
+  COMPLETED
+  REJECTED
+  CANCELLED
+  FOUND_RESOLVED
+  CONFIRMED_LOST
+}
+
+Enum depreciation_method {
+  STRAIGHT_LINE
+}
+
+Enum period_status {
+  DRAFT
+  POSTED
+}
+
+Enum return_outcome {
+  GOOD_TO_STOCK
+  NEED_REPAIR
+  BEYOND_REPAIR
+}
+
+Enum maintenance_type {
+  PREVENTIVE
+  CORRECTIVE
+}
+
+Enum disposal_reason {
+  END_OF_LIFE
+  BEYOND_REPAIR
+  LOST_VERIFIED
+  OBSOLETE
+}
+
+Enum stocktake_scope {
+  ALL
+  DEPARTMENT
+  LOCATION
+}
+
+Enum stocktake_item_status {
+  PENDING
+  MATCHED
+  MISPLACED
+  DAMAGED
+  MISSING
+}
+
+Enum adjustment_type {
+  CAPITAL_UPGRADE
+  PARAM_REVISION
+}
+
+// 2. CORE ORGANIZATION & RBAC (FLOW-ADM)
+Table departments {
+  id integer [primary key, increment]
+  code varchar(50) [unique, not null]
+  name varchar(150) [not null]
+  manager_id integer [note: 'Trưởng phòng (DEPT_MANAGER)']
+  is_active boolean [default: true, not null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+}
+
+Table locations {
+  id integer [primary key, increment]
+  department_id integer [not null]
+  code varchar(50) [unique, not null]
+  name varchar(150) [not null]
+  description text
+  is_active boolean [default: true, not null]
+}
+
+Table users {
+  id integer [primary key, increment]
+  employee_code varchar(50) [unique, not null]
+  email varchar(150) [unique, not null]
+  password_hash varchar(255) [not null]
+  full_name varchar(150) [not null]
+  role user_role [not null, default: 'EMPLOYEE']
+  department_id integer
+  is_active boolean [default: true, not null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+}
+
+Table asset_categories {
+  id integer [primary key, increment]
+  code varchar(50) [unique, not null]
+  name varchar(150) [not null]
+  default_useful_life_months integer [not null, default: 36]
+  default_depreciation_method depreciation_method [not null, default: 'STRAIGHT_LINE']
+  description text
+  is_active boolean [default: true, not null]
+}
+
+// 3. MASTER ASSET TABLE (FLOW-AST)
+Table assets {
+  id integer [primary key, increment]
+  asset_code varchar(50) [unique, not null, note: 'Mã định danh tài sản duy nhất']
+  name varchar(200) [not null]
+  category_id integer [not null]
+  serial_number varchar(100) [unique, note: 'Tùy chọn nhưng không trùng']
+  department_id integer [not null]
+  location_id integer
+  assignee_id integer [note: 'Người giữ hiện tại (bắt buộc null nếu AVAILABLE hoặc DISPOSED)']
+
+  // Tài chính & Khấu hao
+  original_cost decimal(15,2) [not null]
+  salvage_value decimal(15,2) [not null, default: 0]
+  purchase_date date [not null]
+  depreciation_start_date date [not null]
+  useful_life_months integer [not null]
+  depreciation_method depreciation_method [not null, default: 'STRAIGHT_LINE']
+  monthly_depreciation decimal(15,2) [not null]
+  accumulated_depreciation decimal(15,2) [not null, default: 0]
+  current_nbv decimal(15,2) [not null, note: 'Net Book Value hiện tại']
+
+  // Hai lớp trạng thái & định danh khóa "Không khe hở" (SRS v1.1)
+  operational_status operational_status [not null, default: 'AVAILABLE']
+  lock_state lock_state [not null, default: 'UNLOCKED']
+  locked_by_type lock_reference_type [note: 'Loại chứng từ đang khóa (null khi UNLOCKED)']
+  locked_by_id integer [note: 'ID chứng từ đang khóa (null khi UNLOCKED)']
+
+  notes text
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+
+  indexes {
+    (department_id, operational_status)
+    (lock_state)
+    (assignee_id)
+  }
+}
+
+// 4. ALLOCATION WORKFLOW (FLOW-ALC)
+Table allocation_requests {
+  id integer [primary key, increment]
+  request_code varchar(50) [unique, not null]
+  category_id integer [not null, note: 'Loại tài sản yêu cầu (bắt buộc cho cả 2 nhánh)']
+  asset_id integer [note: 'Null khi EMPLOYEE mới gửi yêu cầu; gán mã cụ thể khi duyệt/cấp trực tiếp']
+  requested_by integer [not null]
+  assignee_id integer [not null, note: 'Người nhận bàn giao']
+  target_department_id integer [not null]
+  expected_handover_date date
+  reason text [not null]
+  status ticket_status [not null, default: 'PENDING_APPROVAL']
+  approved_by integer
+  approved_at timestamp
+  reject_reason text
+  handover_condition text [note: 'Tình trạng ngoại quan lúc nhận']
+  received_at timestamp
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+}
+
+// 5. INTERNAL TRANSFER WORKFLOW (FLOW-TRF)
+Table transfer_requests {
+  id integer [primary key, increment]
+  transfer_code varchar(50) [unique, not null]
+  asset_id integer [not null]
+  created_by integer [not null]
+  from_department_id integer [not null]
+  from_assignee_id integer
+  to_department_id integer [not null]
+  to_assignee_id integer [note: 'Null nếu chuyển về kho phòng đích (to_dept_manager xác nhận nhận)']
+  effective_date date [not null]
+  reason text [not null]
+  status ticket_status [not null, default: 'PENDING_APPROVAL']
+
+  // Duyệt 2 bước
+  from_manager_approved_by integer
+  from_manager_approved_at timestamp
+  to_manager_approved_by integer
+  to_manager_approved_at timestamp
+
+  reject_reason text
+  dispute_note text [note: 'Biên bản bất thường nếu DISPUTED']
+  received_by integer
+  received_at timestamp
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+}
+
+// 6. RETURN & MAINTENANCE WORKFLOW (FLOW-MNT)
+Table return_requests {
+  id integer [primary key, increment]
+  return_code varchar(50) [unique, not null]
+  asset_id integer [not null]
+  returned_by integer [not null]
+  processed_by integer [note: 'ASSET_MANAGER nghiệm thu']
+  reason text [not null]
+  inspection_outcome return_outcome [note: 'GOOD_TO_STOCK / NEED_REPAIR / BEYOND_REPAIR']
+  inspection_note text
+  status ticket_status [not null, default: 'IN_PROGRESS']
+  completed_at timestamp
+  created_at timestamp [default: `now()`]
+}
+
+Table maintenance_records {
+  id integer [primary key, increment]
+  maintenance_code varchar(50) [unique, not null]
+  asset_id integer [not null]
+  created_by integer [not null]
+  type maintenance_type [not null, default: 'CORRECTIVE']
+  issue_description text [not null]
+  vendor_or_technician varchar(150)
+  estimated_cost decimal(15,2) [default: 0]
+  actual_cost decimal(15,2) [default: 0]
+  repair_result text
+  post_status operational_status [note: 'IN_USE hoặc AVAILABLE sau sửa']
+  status ticket_status [not null, default: 'REPORTED', note: 'REPORTED (nhân viên báo hỏng) hoặc IN_PROGRESS']
+  accepted_by integer [note: 'ASSET_MANAGER tiếp nhận sửa chữa']
+  started_at timestamp
+  completed_at timestamp
+  created_at timestamp [default: `now()`]
+}
+
+// 7. DISPOSAL & LOST ASSET WORKFLOWS (FLOW-DSP & FLOW-LST)
+Table disposal_requests {
+  id integer [primary key, increment]
+  disposal_code varchar(50) [unique, not null]
+  asset_id integer [not null]
+  created_by integer [not null]
+  reason disposal_reason [not null]
+  disposal_value decimal(15,2) [not null, default: 0]
+  nbv_at_disposal decimal(15,2) [not null]
+  disposal_date date [not null]
+  document_url varchar(255)
+  notes text
+  status ticket_status [not null, default: 'PENDING_APPROVAL']
+  approved_by integer
+  approved_at timestamp
+  reject_reason text
+  created_at timestamp [default: `now()`]
+}
+
+Table lost_reports {
+  id integer [primary key, increment]
+  report_code varchar(50) [unique, not null]
+  asset_id integer [not null]
+  reported_by integer [not null]
+  last_known_location varchar(200)
+  incident_date date [not null]
+  description text [not null]
+  evidence_url varchar(255)
+  status ticket_status [not null, default: 'INVESTIGATING']
+  nbv_at_loss decimal(15,2)
+  compensation_note text [note: 'Phương án xử lý trách nhiệm/bồi thường']
+  resolved_by integer
+  resolved_at timestamp
+  created_at timestamp [default: `now()`]
+}
+
+// 8. DEPRECIATION & VALUE ADJUSTMENT (FLOW-DEP & FLOW-ADJ)
+Table depreciation_periods {
+  id integer [primary key, increment]
+  period_key varchar(7) [unique, not null, note: 'Định dạng YYYY-MM, vd: 2026-11']
+  status period_status [not null, default: 'DRAFT']
+  total_assets integer [not null, default: 0]
+  total_depreciation_amount decimal(15,2) [not null, default: 0]
+  created_by integer [not null]
+  posted_by integer
+  posted_at timestamp
+  created_at timestamp [default: `now()`]
+}
+
+Table depreciation_entries {
+  id integer [primary key, increment]
+  period_id integer [not null]
+  asset_id integer [not null]
+  period_key varchar(7) [not null]
+  opening_nbv decimal(15,2) [not null]
+  depreciation_amount decimal(15,2) [not null]
+  accumulated_after decimal(15,2) [not null]
+  closing_nbv decimal(15,2) [not null]
+  created_at timestamp [default: `now()`]
+
+  indexes {
+    (asset_id, period_key) [unique, name: 'uq_asset_period_depreciation']
+  }
+}
+
+Table asset_adjustments {
+  id integer [primary key, increment]
+  adjustment_code varchar(50) [unique, not null]
+  asset_id integer [not null]
+  created_by integer [not null]
+  type adjustment_type [not null]
+  old_original_cost decimal(15,2) [not null]
+  new_original_cost decimal(15,2) [not null]
+  old_salvage_value decimal(15,2) [not null]
+  new_salvage_value decimal(15,2) [not null]
+  old_useful_life_months integer [not null]
+  new_useful_life_months integer [not null]
+  reason text [not null]
+  document_url varchar(255)
+  status ticket_status [not null, default: 'PENDING_APPROVAL']
+  approved_by integer
+  approved_at timestamp
+  reject_reason text
+  created_at timestamp [default: `now()`]
+}
+
+// 9. STOCKTAKE & AUDIT LOG (FLOW-STK & NFR-03)
+Table stocktake_sessions {
+  id integer [primary key, increment]
+  session_code varchar(50) [unique, not null]
+  title varchar(200) [not null]
+  scope_type stocktake_scope [not null]
+  department_id integer
+  location_id integer
+  start_date date [not null]
+  end_date date [not null]
+  status ticket_status [not null, default: 'IN_PROGRESS']
+  created_by integer [not null]
+  completed_by integer
+  completed_at timestamp
+  created_at timestamp [default: `now()`]
+}
+
+Table stocktake_items {
+  id integer [primary key, increment]
+  session_id integer [not null]
+  asset_id integer [not null]
+  is_locked_by_other_flow boolean [not null, default: false, note: 'True nếu tài sản đang có giao dịch dở dang lúc START']
+  // Snapshot lúc bắt đầu kiểm kê
+  expected_department_id integer [not null]
+  expected_assignee_id integer
+  expected_status operational_status [not null]
+  // Kết quả kiểm kê thực tế
+  actual_status stocktake_item_status [not null, default: 'PENDING']
+  actual_department_id integer
+  actual_assignee_id integer
+  note text [note: 'Bắt buộc nhập nếu actual_status != MATCHED']
+  checked_by integer
+  checked_at timestamp
+
+  indexes {
+    (session_id, asset_id) [unique]
+  }
+}
+
+Table audit_logs {
+  id bigint [primary key, increment]
+  asset_id integer [not null]
+  actor_id integer [not null]
+  action varchar(100) [not null, note: 'ASSET_CREATED, ASSET_ALLOCATED, DEPRECIATION_POSTED...']
+  reference_type lock_reference_type
+  reference_id integer
+  old_value jsonb
+  new_value jsonb
+  reason text
+  created_at timestamp [default: `now()`, note: 'Bất biến - Không cho sửa/xóa']
+
+  indexes {
+    (asset_id, created_at)
+    (actor_id)
+  }
+}
+
+// =========================================================
+// RELATIONSHIPS (FOREIGN KEYS)
+// =========================================================
+
+Ref: users.department_id >? departments.id
+Ref: departments.manager_id >? users.id
+Ref: locations.department_id > departments.id
+
+Ref: assets.category_id > asset_categories.id
+Ref: assets.department_id > departments.id
+Ref: assets.location_id >? locations.id
+Ref: assets.assignee_id >? users.id
+
+Ref: allocation_requests.category_id > asset_categories.id
+Ref: allocation_requests.asset_id >? assets.id
+Ref: allocation_requests.requested_by > users.id
+Ref: allocation_requests.assignee_id > users.id
+Ref: allocation_requests.target_department_id > departments.id
+Ref: allocation_requests.approved_by >? users.id
+
+Ref: transfer_requests.asset_id > assets.id
+Ref: transfer_requests.created_by > users.id
+Ref: transfer_requests.from_department_id > departments.id
+Ref: transfer_requests.from_assignee_id >? users.id
+Ref: transfer_requests.to_department_id > departments.id
+Ref: transfer_requests.to_assignee_id >? users.id
+Ref: transfer_requests.from_manager_approved_by >? users.id
+Ref: transfer_requests.to_manager_approved_by >? users.id
+Ref: transfer_requests.received_by >? users.id
+
+Ref: return_requests.asset_id > assets.id
+Ref: return_requests.returned_by > users.id
+Ref: return_requests.processed_by >? users.id
+
+Ref: maintenance_records.asset_id > assets.id
+Ref: maintenance_records.created_by > users.id
+Ref: maintenance_records.accepted_by >? users.id
+
+Ref: disposal_requests.asset_id > assets.id
+Ref: disposal_requests.created_by > users.id
+Ref: disposal_requests.approved_by >? users.id
+
+Ref: lost_reports.asset_id > assets.id
+Ref: lost_reports.reported_by > users.id
+Ref: lost_reports.resolved_by >? users.id
+
+Ref: depreciation_periods.created_by > users.id
+Ref: depreciation_periods.posted_by >? users.id
+Ref: depreciation_entries.period_id > depreciation_periods.id
+Ref: depreciation_entries.asset_id > assets.id
+
+Ref: asset_adjustments.asset_id > assets.id
+Ref: asset_adjustments.created_by > users.id
+Ref: asset_adjustments.approved_by >? users.id
+
+Ref: stocktake_sessions.department_id >? departments.id
+Ref: stocktake_sessions.location_id >? locations.id
+Ref: stocktake_sessions.created_by > users.id
+Ref: stocktake_sessions.completed_by >? users.id
+Ref: stocktake_items.session_id > stocktake_sessions.id
+Ref: stocktake_items.asset_id > assets.id
+Ref: stocktake_items.checked_by >? users.id
+
+Ref: audit_logs.asset_id > assets.id
+Ref: audit_logs.actor_id > users.id
