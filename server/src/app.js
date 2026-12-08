@@ -1,0 +1,40 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import morgan from 'morgan';
+import authRoutes from './routes/auth.routes.js';
+import assetRoutes from './routes/asset.routes.js';
+import allocationRoutes from './routes/allocation.routes.js';
+import transferRoutes from './routes/transfer.routes.js';
+import maintenanceRoutes from './routes/maintenance.routes.js';
+import { errorHandler } from './middlewares/error.middleware.js';
+import { AppError } from './utils/appError.js';
+
+const app = express();
+
+app.use(helmet());
+app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173', credentials: true }));
+app.use(morgan('dev'));
+app.use(express.json());
+
+// Health check
+app.get('/api/v1/health', (req, res) => {
+  res.json({ success: true, message: 'AssetPulse API v1.1 is running' });
+});
+
+// Routes (Chặng 1 + Chặng 2)
+app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/assets', assetRoutes);
+app.use('/api/v1/allocations', allocationRoutes);
+app.use('/api/v1/transfers', transferRoutes);
+app.use('/api/v1/maintenances', maintenanceRoutes);
+
+// 404 Handler
+app.use((req, res, next) => {
+  next(AppError.notFound(`Không tìm thấy đường dẫn ${req.originalUrl}`));
+});
+
+// Global Error Handler
+app.use(errorHandler);
+
+export default app;
