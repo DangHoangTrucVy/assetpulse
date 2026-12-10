@@ -7,6 +7,8 @@ import assetRoutes from './routes/asset.routes.js';
 import allocationRoutes from './routes/allocation.routes.js';
 import transferRoutes from './routes/transfer.routes.js';
 import maintenanceRoutes from './routes/maintenance.routes.js';
+import lifecycleRoutes from './routes/lifecycle.routes.js';
+import systemRoutes from './routes/system.routes.js';
 import { errorHandler } from './middlewares/error.middleware.js';
 import { AppError } from './utils/appError.js';
 
@@ -19,15 +21,17 @@ app.use(express.json());
 
 // Health check
 app.get('/api/v1/health', (req, res) => {
-  res.json({ success: true, message: 'AssetPulse API v1.1 is running' });
+  res.json({ success: true, message: 'AssetPulse API v1.1 (Full 11 Workflows) is running' });
 });
 
-// Routes (Chặng 1 + Chặng 2)
+// Toàn bộ 11 Luồng Nghiệp Vụ
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/assets', assetRoutes);
 app.use('/api/v1/allocations', allocationRoutes);
 app.use('/api/v1/transfers', transferRoutes);
 app.use('/api/v1/maintenances', maintenanceRoutes);
+app.use('/api/v1', lifecycleRoutes);
+app.use('/api/v1', systemRoutes);
 
 // 404 Handler
 app.use((req, res, next) => {
