@@ -11,11 +11,14 @@ import lifecycleRoutes from './routes/lifecycle.routes.js';
 import systemRoutes from './routes/system.routes.js';
 import { errorHandler } from './middlewares/error.middleware.js';
 import { AppError } from './utils/appError.js';
+import swaggerUi from 'swagger-ui-express';
+import { swaggerSpec } from './config/swagger.js';
 
 const app = express();
 
 app.use(helmet());
 app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173', credentials: true }));
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use(morgan('dev'));
 app.use(express.json());
 
