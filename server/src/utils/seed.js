@@ -44,45 +44,18 @@ const seedData = async () => {
       },
     ]);
 
-    // 2. Tạo 4 User đại diện 4 Role (Mật khẩu chung: 123456)
-    const passwordHash = await bcrypt.hash('123456', 10);
-    const [admin, assetMgr, deptMgrIT, employeeMinh] = await User.create([
-      {
-        employee_code: 'EMP-001',
-        email: 'admin@assetpulse.vn',
-        password_hash: passwordHash,
-        full_name: 'Nguyễn Quản Trị (System Admin)',
-        role: USER_ROLES.SYSTEM_ADMIN,
-        department_id: deptIT._id,
-      },
-      {
-        employee_code: 'EMP-002',
-        email: 'manager.asset@assetpulse.vn',
-        password_hash: passwordHash,
-        full_name: 'Trần Kế Toán Tài Sản (Asset Manager)',
-        role: USER_ROLES.ASSET_MANAGER,
-        department_id: deptFIN._id,
-      },
-      {
-        employee_code: 'EMP-003',
-        email: 'manager.it@assetpulse.vn',
-        password_hash: passwordHash,
-        full_name: 'Lê Trưởng Phòng IT (Dept Manager)',
-        role: USER_ROLES.DEPT_MANAGER,
-        department_id: deptIT._id,
-      },
-      {
-        employee_code: 'EMP-004',
-        email: 'minh.dev@assetpulse.vn',
-        password_hash: passwordHash,
-        full_name: 'Phạm Hoàng Minh (Employee)',
-        role: USER_ROLES.EMPLOYEE,
-        department_id: deptIT._id,
-      },
-    ]);
-
-    deptIT.manager_id = deptMgrIT._id;
-    await deptIT.save();
+    // 2. Tạo duy nhất 1 tài khoản Quản trị hệ thống (Mật khẩu: Admin@123)
+    const passwordHash = await bcrypt.hash('Admin@123', 10);
+    const admin = await User.create({
+      employee_code: 'EMP-001',
+      username: 'admin',
+      email: 'admin@gmail.com',
+      password_hash: passwordHash,
+      full_name: 'Quản Trị Hệ Thống',
+      role: USER_ROLES.SYSTEM_ADMIN,
+      department_id: deptIT._id,
+      registration_source: 'ADMIN_CREATED',
+    });
 
     // 3. Tạo Danh mục Loại tài sản
     const [catLaptop, catMonitor, catServer] = await AssetCategory.create([
@@ -100,7 +73,7 @@ const seedData = async () => {
         serial_number: 'C02M3PRO001',
         department_id: deptIT._id,
         location_code: 'LOC-IT-02',
-        assignee_id: employeeMinh._id,
+        assignee_id: null,
         financials: {
           original_cost: 45000000,
           salvage_value: 0,
@@ -111,7 +84,7 @@ const seedData = async () => {
           accumulated_depreciation: 0,
           current_nbv: 45000000,
         },
-        operational_status: OPERATIONAL_STATUS.IN_USE,
+        operational_status: OPERATIONAL_STATUS.AVAILABLE,
         lock_state: LOCK_STATE.UNLOCKED,
       },
       {
@@ -162,18 +135,15 @@ const seedData = async () => {
     await AuditLog.insertMany(
       assets.map((a) => ({
         asset_id: a._id,
-        actor_id: assetMgr._id,
+        actor_id: admin._id,
         action: 'ASSET_CREATED',
         new_value: { asset_code: a.asset_code, operational_status: a.operational_status },
         reason: 'Khởi tạo dữ liệu mẫu hệ thống',
       }))
     );
 
-    console.log('[Seed] Done! Sample accounts (password: 123456):');
-    console.log('  - SYSTEM_ADMIN:  admin@assetpulse.vn');
-    console.log('  - ASSET_MANAGER: manager.asset@assetpulse.vn');
-    console.log('  - DEPT_MANAGER:  manager.it@assetpulse.vn');
-    console.log('  - EMPLOYEE:      minh.dev@assetpulse.vn');
+    console.log('[Seed] Done! Default admin account:');
+    console.log('  - SYSTEM_ADMIN: admin@gmail.com (username: admin, password: Admin@123)');
     process.exit(0);
   } catch (error) {
     console.error('[Seed] Error:', error);

@@ -8,4 +8,6 @@ dist/
 build/
 */build/
 *.log
+*.tsbuildinfo
+server/uploads/
 .DS_Store
