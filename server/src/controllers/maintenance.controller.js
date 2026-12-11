@@ -15,6 +15,32 @@ import { AppError } from '../utils/appError.js';
 
 // ================= 4A. THU HỒI TÀI SẢN =================
 
+export const getReturns = async (req, res, next) => {
+  try {
+    const { status } = req.query;
+    const filter = {};
+    if (status) filter.status = status;
+
+    if (req.user.role === USER_ROLES.EMPLOYEE) {
+      filter.returned_by = req.user.id;
+    } else if (req.user.role === USER_ROLES.DEPT_MANAGER) {
+      const deptAssets = await Asset.find({ department_id: req.user.department_id }).distinct('_id');
+      filter.asset_id = { $in: deptAssets };
+    }
+
+    const items = await ReturnRequest.find(filter)
+      .populate('asset_id', 'asset_code name serial_number operational_status lock_state department_id')
+      .populate('returned_by', 'employee_code full_name')
+      .populate('processed_by', 'employee_code full_name')
+      .sort({ created_at: -1 })
+      .lean();
+
+    res.json({ success: true, data: items });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const createReturn = async (req, res, next) => {
   const session = await mongoose.startSession();
   try {
@@ -156,6 +182,33 @@ export const inspectReturn = async (req, res, next) => {
 };
 
 // ================= 4B. BÁO HỎNG & BẢO TRÌ =================
+
+export const getMaintenances = async (req, res, next) => {
+  try {
+    const { status } = req.query;
+    const filter = {};
+    if (status) filter.status = status;
+
+    if (req.user.role === USER_ROLES.EMPLOYEE) {
+      const myAssets = await Asset.find({ assignee_id: req.user.id }).distinct('_id');
+      filter.$or = [{ created_by: req.user.id }, { asset_id: { $in: myAssets } }];
+    } else if (req.user.role === USER_ROLES.DEPT_MANAGER) {
+      const deptAssets = await Asset.find({ department_id: req.user.department_id }).distinct('_id');
+      filter.asset_id = { $in: deptAssets };
+    }
+
+    const items = await MaintenanceRecord.find(filter)
+      .populate('asset_id', 'asset_code name serial_number operational_status lock_state assignee_id department_id')
+      .populate('created_by', 'employee_code full_name')
+      .populate('accepted_by', 'employee_code full_name')
+      .sort({ created_at: -1 })
+      .lean();
+
+    res.json({ success: true, data: items });
+  } catch (error) {
+    next(error);
+  }
+};
 
 export const reportIncident = async (req, res, next) => {
   const session = await mongoose.startSession();

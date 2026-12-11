@@ -10,6 +10,7 @@ const assetSchema = new mongoose.Schema(
     department_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Department', required: true },
     location_code: { type: String, default: null },
     assignee_id: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    image_url: { type: String, default: '', trim: true },
 
     financials: {
       original_cost: { type: Number, required: true, min: 1 },

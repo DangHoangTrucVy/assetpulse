@@ -109,24 +109,37 @@ export const getUsers = async (req, res, next) => {
 
 export const createUser = async (req, res, next) => {
   try {
-    const { employee_code, email, password = 'password123', full_name, role, department_id = null } = req.body;
+    const { employee_code, username, email, password = 'password123', full_name, role, department_id = null } = req.body;
     if (!employee_code || !email || !full_name || !role) {
       return next(AppError.badRequest('Vui lòng điền đầy đủ thông tin tài khoản'));
     }
 
+    if (role === USER_ROLES.EMPLOYEE) {
+      return next(
+        AppError.badRequest(
+          'Tài khoản Nhân viên (EMPLOYEE) phải do nhân viên tự đăng ký bằng Gmail cá nhân tại màn hình Đăng ký; Admin chỉ cấp tài khoản mới cho Manager/Admin và quản lý nhân viên sau khi đăng ký.'
+        )
+      );
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedUsername = (username || normalizedEmail.split('@')[0]).trim().toLowerCase();
+
     const password_hash = await bcrypt.hash(password, 10);
     const user = await User.create({
-      employee_code,
-      email,
+      employee_code: employee_code.trim().toUpperCase(),
+      username: normalizedUsername,
+      email: normalizedEmail,
       password_hash,
-      full_name,
+      full_name: full_name.trim(),
       role,
       department_id: department_id || null,
+      registration_source: 'ADMIN_CREATED',
     });
 
     const result = user.toObject();
     delete result.password_hash;
-    res.status(201).json({ success: true, message: 'Tạo tài khoản thành công', data: result });
+    res.status(201).json({ success: true, message: 'Tạo tài khoản Quản lý thành công', data: result });
   } catch (error) {
     next(error);
   }
@@ -134,7 +147,7 @@ export const createUser = async (req, res, next) => {
 
 export const updateUser = async (req, res, next) => {
   try {
-    const { full_name, role, department_id, is_active } = req.body;
+    const { full_name, username, role, department_id, is_active, password } = req.body;
     const user = await User.findById(req.params.id);
     if (!user) return next(AppError.notFound('Không tìm thấy tài khoản'));
 
@@ -160,9 +173,13 @@ export const updateUser = async (req, res, next) => {
     }
 
     if (full_name !== undefined) user.full_name = full_name;
+    if (username !== undefined && username.trim()) user.username = username.trim().toLowerCase();
     if (role !== undefined) user.role = role;
     if (department_id !== undefined) user.department_id = department_id || null;
     if (is_active !== undefined) user.is_active = is_active;
+    if (password && password.length >= 6) {
+      user.password_hash = await bcrypt.hash(password, 10);
+    }
 
     await user.save();
     res.json({ success: true, message: 'Cập nhật người dùng thành công', warning, data: user });
