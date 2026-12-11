@@ -1,0 +1,125 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  html,
+  body,
+  button,
+  input,
+  select,
+  textarea,
+  code,
+  pre {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  body {
+    background-color: #f3f2fa;
+    color: #1e1936;
+  }
+
+  .font-mono,
+  .tabular-nums {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.bg-aurora-hero {
+  background: linear-gradient(
+    135deg,
+    #8db9f0 0%,
+    #bcd3f6 34%,
+    #e9e8f6 66%,
+    #f5bc9e 100%
+  );
+}
+
+.bg-aurora-soft {
+  background:
+    radial-gradient(circle at 10% 10%, rgba(141, 185, 240, 0.28) 0%, transparent 45%),
+    radial-gradient(circle at 90% 85%, rgba(245, 188, 158, 0.28) 0%, transparent 45%),
+    #e9e8f6;
+}
+
+.bg-twilight-card {
+  background:
+    radial-gradient(circle at 88% 18%, rgba(141, 185, 240, 0.25) 0%, transparent 46%),
+    radial-gradient(circle at 12% 88%, rgba(245, 188, 158, 0.24) 0%, transparent 48%),
+    linear-gradient(145deg, #251f42 0%, #312a57 100%);
+}
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, -16px, 0) scale(1.06);
+  }
+}
+
+@keyframes floatReverse {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-18px, 14px, 0) scale(1.05);
+  }
+}
+
+@keyframes heroFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 12s ease-in-out infinite;
+}
+
+.animate-float-reverse {
+  animation: floatReverse 14s ease-in-out infinite;
+}
+
+.animate-hero-up {
+  animation: heroFadeUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-float-slow,
+  .animate-float-reverse,
+  .animate-hero-up {
+    animation: none !important;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #c5c2e2;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #8db9f0;
+}

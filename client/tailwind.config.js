@@ -1,0 +1,55 @@
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['"Inter"', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['"Inter"', 'system-ui', '-apple-system', 'sans-serif'],
+      },
+      colors: {
+        skysoft: '#8DB9F0',
+        lavender: '#E9E8F6',
+        peach: '#F5BC9E',
+        twilight: {
+          50: '#F4F3FB',
+          100: '#E9E8F6',
+          200: '#D5D2EE',
+          300: '#8DB9F0',
+          400: '#7B74B4',
+          500: '#5C5399',
+          600: '#49407E',
+          700: '#3B3368',
+          800: '#2D2650',
+          900: '#221C3D',
+          950: '#18132B',
+        },
+        indigo: {
+          50: '#F3F2FA',
+          100: '#E9E8F6',
+          200: '#C9D9F7',
+          300: '#8DB9F0',
+          400: '#769EE6',
+          500: '#5B6EC4',
+          600: '#49407E',
+          700: '#3B3368',
+          800: '#2D2650',
+          900: '#221C3D',
+          950: '#18132B',
+        },
+        brand: {
+          50: '#F3F2FA',
+          100: '#E9E8F6',
+          200: '#C9D9F7',
+          300: '#8DB9F0',
+          500: '#5B6EC4',
+          600: '#49407E',
+          700: '#3B3368',
+          800: '#2D2650',
+          900: '#221C3D',
+        },
+      },
+    },
+  },
+  plugins: [],
+};
